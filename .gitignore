@@ -1,0 +1,8 @@
+node_modules/
+data/
+certs/
+.env
+.DS_Store
+__MACOSX/
+*.pem
+*.key

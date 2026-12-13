@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ollama Chat</title>
+
+    <style>
+        /* Page style */
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f2f2f2;
+            max-width: 700px;
+            margin: 30px auto;
+            padding: 15px;
+        }
+
+        h1 {
+            text-align: center;
+        }
+
+        /* Chat message area */
+        #chat-box {
+            background-color: white;
+            border: 1px solid gray;
+            min-height: 250px;
+            padding: 15px;
+            margin-bottom: 15px;
+        }
+
+        textarea {
+            width: 100%;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+
+        button {
+            background-color: lightblue;
+            padding: 10px 20px;
+            border: 1px solid gray;
+            cursor: pointer;
+        }
+
+        .user {
+            color: blue;
+        }
+
+        .assistant {
+            color: green;
+        }
+
+        .error {
+            color: red;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Ollama Chat</h1>
+
+    <p>Do not enter passwords or private information.</p>
+
+    <!-- Display chat messages -->
+    <main id="chat-box" aria-live="polite"></main>
+
+    <!-- Chat form -->
+    <form id="chat-form">
+        <label for="user-input">Message</label>
+        <textarea id="user-input" name="message" rows="2" required></textarea>
+        <button type="submit" id="send-btn">Send</button>
+    </form>
+
+    <script>
+        const form = document.getElementById("chat-form");
+        const input = document.getElementById("user-input");
+        const chatBox = document.getElementById("chat-box");
+
+        // Store conversation messages
+        const history = [];
+
+        // Display a message
+        function addMessage(name, content, className) {
+            const message = document.createElement("p");
+            message.className = className;
+            message.textContent = name + ": " + content;
+            chatBox.appendChild(message);
+        }
+
+        // Send a message
+        form.addEventListener("submit", async function(event) {
+            event.preventDefault();
+
+            const content = input.value.trim();
+
+            if (content === "") {
+                return;
+            }
+
+            history.push({
+                role: "user",
+                content: content
+            });
+
+            addMessage("You", content, "user");
+            input.value = "";
+
+            try {
+                // Send messages to Hono
+                const response = await fetch("/api/chat", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        messages: history
+                    })
+                });
+
+                const data = await response.json();
+
+                // Check for errors
+                if (!response.ok || data.error) {
+                    throw new Error(data.error || "Chat request failed");
+                }
+
+                // Display the AI reply
+                addMessage("Assistant", data.reply, "assistant");
+
+                history.push({
+                    role: "assistant",
+                    content: data.reply
+                });
+
+            } catch (error) {
+                history.pop();
+                addMessage("Error", error.message, "error");
+            }
+        });
+    </script>
+
+</body>
+</html>
