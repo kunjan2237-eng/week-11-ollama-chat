@@ -7,88 +7,330 @@
 
     <style>
         /* Page style */
-        body {
-            font-family: Arial, sans-serif;
-            background-color: #f2f2f2;
-            max-width: 700px;
-            margin: 30px auto;
-            padding: 15px;
-        }
-
-        h1 {
-            text-align: center;
-        }
-
-        /* Chat message area */
-        #chat-box {
-            background-color: white;
-            border: 1px solid gray;
-            min-height: 250px;
-            padding: 15px;
-            margin-bottom: 15px;
-        }
-
-        textarea {
-            width: 100%;
-            padding: 10px;
+        * {
             box-sizing: border-box;
         }
 
-        button {
-            background-color: lightblue;
-            padding: 10px 20px;
-            border: 1px solid gray;
-            cursor: pointer;
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            background-color: #f1f5f9;
+            display: flex;
+            height: 100vh;
+        }
+
+        /* Sidebar */
+        #sidebar {
+            width: 250px;
+            background-color: #1e293b;
+            color: white;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        #sidebar button {
+            width: 100%;
+            margin-bottom: 10px;
+            text-align: left;
+            overflow-wrap: anywhere;
+        }
+
+        /* Main chat area */
+        #main {
+            flex: 1;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
+            padding: 25px;
+        }
+
+        h1 {
+            margin-top: 0;
+        }
+
+        #chat-box {
+            flex: 1;
+            background-color: white;
+            border: 1px solid #ddd;
+            border-radius: 10px;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        /* Message bubbles */
+        .message {
+            padding: 12px;
+            margin-bottom: 15px;
+            border-radius: 10px;
+            max-width: 75%;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
         }
 
         .user {
-            color: blue;
+            background-color: #2563eb;
+            color: white;
+            margin-left: auto;
         }
 
         .assistant {
-            color: green;
+            background-color: #e2e8f0;
+            color: black;
+            margin-right: auto;
         }
 
         .error {
-            color: red;
+            background-color: #fee2e2;
+            color: darkred;
+        }
+
+        /* Chat form */
+        form {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        textarea {
+            flex: 1;
+            min-width: 0;
+            padding: 12px;
+            border: 1px solid gray;
+            border-radius: 8px;
+            font-family: Arial, sans-serif;
+        }
+
+        button {
+            background-color: #2563eb;
+            color: white;
+            padding: 12px 18px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            background-color: gray;
+            cursor: not-allowed;
+        }
+
+        button.active {
+            background-color: #1d4ed8;
+            outline: 2px solid white;
+        }
+
+        /* Waiting animation */
+        #waiting {
+            display: none;
+            padding: 10px;
+            color: gray;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            border: 3px solid lightgray;
+            border-top: 3px solid #2563eb;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            from {
+                transform: rotate(0deg);
+            }
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .privacy {
+            color: gray;
+            font-size: 13px;
+        }
+
+        @media (max-width: 600px) {
+            #sidebar {
+                width: 130px;
+                padding: 10px;
+            }
+
+            #main {
+                padding: 10px;
+            }
         }
     </style>
 </head>
 <body>
 
-    <h1>Ollama Chat</h1>
+    <!-- Saved conversations -->
+    <aside id="sidebar">
+        <h2>Your Chats</h2>
+        <button id="new-chat">+ New Chat</button>
+        <div id="chat-list"></div>
+    </aside>
 
-    <p>Do not enter passwords or private information.</p>
+    <!-- Main chat interface -->
+    <main id="main">
+        <h1>Ollama Chat</h1>
 
-    <!-- Display chat messages -->
-    <main id="chat-box" aria-live="polite"></main>
+        <div id="chat-box" aria-live="polite"></div>
 
-    <!-- Chat form -->
-    <form id="chat-form">
-        <label for="user-input">Message</label>
-        <textarea id="user-input" name="message" rows="2" required></textarea>
-        <button type="submit" id="send-btn">Send</button>
-    </form>
+        <!-- Waiting indicator -->
+        <div id="waiting" role="status">
+            <span class="spinner"></span>
+            Ollama is thinking...
+        </div>
+
+        <!-- Message form -->
+        <form id="chat-form">
+            <textarea id="user-input"
+                placeholder="Type your message..."
+                aria-label="Message"
+                rows="2" required></textarea>
+
+            <button type="submit" id="send-btn">Send</button>
+        </form>
+
+        <p class="privacy">
+            Do not share passwords or private information.
+        </p>
+    </main>
 
     <script>
         const form = document.getElementById("chat-form");
         const input = document.getElementById("user-input");
         const chatBox = document.getElementById("chat-box");
+        const chatList = document.getElementById("chat-list");
+        const sendButton = document.getElementById("send-btn");
+        const newChat = document.getElementById("new-chat");
+        const waiting = document.getElementById("waiting");
 
-        // Store conversation messages
-        const history = [];
+        let currentChatId = null;
+        let isWaiting = false;
 
         // Display a message
-        function addMessage(name, content, className) {
-            const message = document.createElement("p");
-            message.className = className;
-            message.textContent = name + ": " + content;
+        function addMessage(role, content) {
+            const message = document.createElement("div");
+            message.className = "message " + role;
+
+            if (role === "user") {
+                message.textContent = "You: " + content;
+            } else if (role === "assistant") {
+                message.textContent = "Ollama: " + content;
+            } else {
+                message.textContent = "Error: " + content;
+            }
+
             chatBox.appendChild(message);
+            chatBox.scrollTop = chatBox.scrollHeight;
         }
 
-        // Send a message
+        // Display saved messages
+        function showMessages(messages) {
+            chatBox.innerHTML = "";
+
+            for (const message of messages) {
+                addMessage(message.role, message.content);
+            }
+        }
+
+        // Disable controls while waiting
+        function setWaiting(value) {
+            isWaiting = value;
+            sendButton.disabled = value;
+            newChat.disabled = value;
+            input.disabled = value;
+
+            waiting.style.display = value ? "block" : "none";
+
+            for (const button of chatList.querySelectorAll("button")) {
+                button.disabled = value;
+            }
+        }
+
+        // Load all saved conversations
+        async function loadChats() {
+            try {
+                const response = await fetch("/api/chats");
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error("Unable to load chats");
+                }
+
+                chatList.innerHTML = "";
+
+                for (const chat of data.chats) {
+                    const button = document.createElement("button");
+                    button.textContent = chat.title;
+                    button.disabled = isWaiting;
+
+                    if (chat.id === currentChatId) {
+                        button.className = "active";
+                    }
+
+                    button.onclick = function() {
+                        loadChat(chat.id);
+                    };
+
+                    chatList.appendChild(button);
+                }
+            } catch (error) {
+                addMessage("error", error.message);
+            }
+        }
+
+        // Load one saved conversation
+        async function loadChat(id) {
+            if (isWaiting) {
+                return;
+            }
+
+            setWaiting(true);
+
+            try {
+                const response = await fetch("/api/chats/" + id);
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || "Unable to load chat");
+                }
+
+                currentChatId = data.id;
+                showMessages(data.messages);
+                await loadChats();
+
+            } catch (error) {
+                addMessage("error", error.message);
+            } finally {
+                setWaiting(false);
+            }
+        }
+
+        // Start a new conversation
+        newChat.addEventListener("click", function() {
+            if (isWaiting) {
+                return;
+            }
+
+            currentChatId = null;
+            chatBox.innerHTML = "";
+            input.value = "";
+            input.focus();
+
+            loadChats();
+        });
+
+        // Send a new message
         form.addEventListener("submit", async function(event) {
             event.preventDefault();
+
+            if (isWaiting) {
+                return;
+            }
 
             const content = input.value.trim();
 
@@ -96,46 +338,49 @@
                 return;
             }
 
-            history.push({
-                role: "user",
-                content: content
-            });
-
-            addMessage("You", content, "user");
+            addMessage("user", content);
             input.value = "";
 
+            setWaiting(true);
+
             try {
-                // Send messages to Hono
                 const response = await fetch("/api/chat", {
                     method: "POST",
                     headers: {
                         "Content-Type": "application/json"
                     },
                     body: JSON.stringify({
-                        messages: history
+                        chatId: currentChatId,
+                        content: content
                     })
                 });
 
                 const data = await response.json();
 
-                // Check for errors
                 if (!response.ok || data.error) {
                     throw new Error(data.error || "Chat request failed");
                 }
 
-                // Display the AI reply
-                addMessage("Assistant", data.reply, "assistant");
+                currentChatId = data.chatId;
 
-                history.push({
-                    role: "assistant",
-                    content: data.reply
-                });
+                // Display messages returned by Hono
+                showMessages(data.messages);
+
+                await loadChats();
 
             } catch (error) {
-                history.pop();
-                addMessage("Error", error.message, "error");
+                addMessage("error", error.message);
+                input.value = content;
+
+            } finally {
+                // Unlock controls even if the request fails
+                setWaiting(false);
+                input.focus();
             }
         });
+
+        // Load saved chats when the page opens
+        loadChats();
     </script>
 
 </body>
