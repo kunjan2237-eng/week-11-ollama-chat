@@ -42,7 +42,15 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   )
 `)
-
+// Create users table
+db.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )
+`)
 app.get('/health', (c) => c.json({ ok: true }))
 
 // Get all notes
@@ -227,6 +235,41 @@ app.post('/api/chat', async (c) => {
     }
 
     return c.json({ error: 'Unable to process chat request' }, 500)
+  }
+})
+// Display the login page
+app.get('/login', serveStatic({ path: './public/login.html' }))
+
+// Receive login credentials
+app.post('/api/login', async (c) => {
+  try {
+    const body = await c.req.json()
+
+    // Validate email and password
+    if (!body || typeof body.email !== 'string' ||
+        typeof body.password !== 'string' ||
+        !body.email.includes('@') ||
+        body.password.trim() === '') {
+      return c.json({
+        ok: false,
+        message: 'Email and password are required'
+      }, 400)
+    }
+
+    // Send acknowledgment
+    return c.json({
+      ok: true,
+      message: 'credentials received',
+      received: {
+        email: body.email
+      }
+    })
+
+  } catch {
+    return c.json({
+      ok: false,
+      message: 'Invalid request'
+    }, 400)
   }
 })
 

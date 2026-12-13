@@ -7,10 +7,12 @@
   },
   "dependencies": {
     "@hono/node-server": "latest",
+    "bcrypt": "^6.0.0",
     "better-sqlite3": "latest",
     "hono": "latest"
   },
   "devDependencies": {
+    "@types/bcrypt": "^6.0.0",
     "@types/better-sqlite3": "latest",
     "@types/node": "latest",
     "tsx": "latest",
