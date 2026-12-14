@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Notes</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f1f5f9;
+            margin: 30px;
+        }
+
+        h1 {
+            text-align: center;
+        }
+
+        nav {
+            margin-bottom: 20px;
+        }
+
+        textarea {
+            width: 100%;
+            height: 100px;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+
+        button {
+            background-color: #2563eb;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            margin: 5px 0;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        #notes {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .note {
+            background-color: white;
+            padding: 15px;
+            border: 1px solid gray;
+            border-radius: 8px;
+            overflow-wrap: anywhere;
+        }
+
+        #message {
+            color: darkred;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>My Notes</h1>
+
+    <nav>
+        <a href="/chat.html">Ollama Chat</a>
+        <button onclick="logout()">Logout</button>
+    </nav>
+
+    <!-- Add a new note -->
+    <form id="note-form">
+        <textarea id="body"
+            placeholder="Write a note..."
+            aria-label="Note"
+            required></textarea>
+
+        <button type="submit">Add Note</button>
+    </form>
+
+    <p id="message" role="status"></p>
+    <p id="empty-message" hidden>No notes yet.</p>
+
+    <!-- Display saved notes -->
+    <div id="notes"></div>
+
+    <script src="/api.js"></script>
+
+    <script>
+        const notes = document.getElementById("notes");
+        const form = document.getElementById("note-form");
+        const body = document.getElementById("body");
+        const message = document.getElementById("message");
+        const emptyMessage = document.getElementById("empty-message");
+
+        // Load notes for the logged-in user
+        async function loadNotes() {
+            try {
+                const data = await apiFetch("/api/notes");
+
+                notes.innerHTML = "";
+
+                emptyMessage.hidden = data.notes.length !== 0;
+
+                for (const note of data.notes) {
+                    const card = document.createElement("div");
+                    card.className = "note";
+
+                    const text = document.createElement("p");
+                    text.textContent = note.body;
+
+                    const button = document.createElement("button");
+                    button.textContent = "Delete";
+
+                    button.onclick = function() {
+                        deleteNote(note.id);
+                    };
+
+                    card.appendChild(text);
+                    card.appendChild(button);
+                    notes.appendChild(card);
+                }
+
+            } catch (error) {
+                notes.innerHTML = "";
+                emptyMessage.hidden = true;
+                message.textContent = error.message;
+            }
+        }
+
+        // Add a new note
+        form.addEventListener("submit", async function(event) {
+            event.preventDefault();
+
+            try {
+                await apiFetch("/api/notes", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        body: body.value
+                    })
+                });
+
+                body.value = "";
+                message.textContent = "";
+                await loadNotes();
+
+            } catch (error) {
+                message.textContent = error.message;
+            }
+        });
+
+        // Delete a note
+        async function deleteNote(id) {
+            try {
+                await apiFetch("/api/notes/" + id, {
+                    method: "DELETE"
+                });
+
+                await loadNotes();
+
+            } catch (error) {
+                message.textContent = error.message;
+            }
+        }
+
+        // Load notes when the page opens
+        loadNotes();
+    </script>
+
+</body>
+</html>
